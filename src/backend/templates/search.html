@@ -4,6 +4,10 @@
 {% block body %}
 <div>
   <input id="search-input" placeholder="Search..." value="{{ request.args.get('q', '') }}"/>
+  <select id="language-select">
+    <option value="en">English</option>
+    <option value="da" {% if request.args.get('language') == 'da' %}selected{% endif %}>Dansk</option>
+  </select>
   <button id="search-button" onclick="makeSearchRequest()">Search</button>
 </div>
 
@@ -37,6 +41,7 @@
     const query = searchInput.value;
     const url = new URL(window.location.href);
     url.searchParams.set('q', query);
+    url.searchParams.set('language', document.getElementById("language-select").value);
     window.location.href = url.toString();
   }
 </script>
