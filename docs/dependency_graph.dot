@@ -1,0 +1,65 @@
+digraph whoknows {
+    rankdir=TB
+    nodesep=0.4
+    ranksep=0.6
+    node [shape=box, fontname="Helvetica", fontsize=11]
+    edge [fontname="Helvetica", fontsize=9]
+    graph [fontname="Helvetica", fontsize=11]
+
+    subgraph cluster_run {
+        label="Scripts"
+        "Makefile"; "run_forever.sh"
+    }
+
+    Browser [shape=ellipse]
+
+    subgraph cluster_backend {
+        label="Backend (Python 2.7)"
+        "app_tests.py"; "app.py"
+    }
+
+    subgraph cluster_libs {
+        label="Pakker"
+        "Flask 0.5"; "Werkzeug 0.6.1"; "Jinja2 2.4"; "sqlite3"; "hashlib (MD5)"
+    }
+
+    subgraph cluster_templates {
+        label="Templates og static"
+        "search.html"; "login.html"; "register.html"; "about.html"
+        "layout.html"; "style.css"; "monkgroup.png"
+    }
+
+    subgraph cluster_data {
+        label="Database"
+        "schema.sql"
+        "whoknows.db" [shape=cylinder]
+    }
+
+    "Makefile" -> "app.py" [label="run / init"]
+    "Makefile" -> "app_tests.py" [label="test"]
+    "run_forever.sh" -> "app.py" [label="python2"]
+    "app_tests.py" -> "app.py"
+    Browser -> "app.py" [label="HTTP :8080"]
+
+    "app.py" -> "Flask 0.5"
+    "Flask 0.5" -> "Werkzeug 0.6.1"
+    "Flask 0.5" -> "Jinja2 2.4"
+    "app.py" -> "sqlite3"
+    "app.py" -> "hashlib (MD5)"
+
+    "app.py" -> "search.html" [label="render_template"]
+    "app.py" -> "login.html"
+    "app.py" -> "register.html"
+    "app.py" -> "about.html"
+    "search.html" -> "layout.html"
+    "login.html" -> "layout.html" [label="extends"]
+    "register.html" -> "layout.html"
+    "about.html" -> "layout.html"
+    "layout.html" -> "style.css"
+    "about.html" -> "monkgroup.png"
+
+    "sqlite3" -> "whoknows.db"
+    "app.py" -> "schema.sql" [label="init_db()"]
+    "schema.sql" -> "whoknows.db"
+
+}

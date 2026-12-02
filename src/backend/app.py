@@ -36,7 +36,7 @@ def check_db_exists():
     """Checks if the database exists."""
     db_exists = os.path.exists(DATABASE_PATH)
     if not db_exists:
-        print "Database not found"
+        print("Database not found")
         sys.exit(1)
     else:
         return db_exists
@@ -48,7 +48,7 @@ def init_db():
         with app.open_resource('../schema.sql') as f:
             db.cursor().executescript(f.read().decode('utf-8'))
         db.commit()
-        print "Initialized the database: " + str(DATABASE_PATH)
+        print("Initialized the database: " + str(DATABASE_PATH))
 
 
 def query_db(query, args=(), one=False):
@@ -93,7 +93,31 @@ def after_request(response):
 
 @app.route('/')
 def search():
-    """Shows the search page."""
+    """Shows the search page.
+    ---
+    get:
+      summary: Serve root page
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [en, da]
+            default: en
+      responses:
+        200:
+          description: Search page with results
+          content:
+            text/html:
+              schema:
+                type: string
+    """
     q = request.args.get('q', None)
     language = request.args.get('language', "en")
     if not q:
@@ -106,13 +130,37 @@ def search():
 
 @app.route('/about')
 def about():
-    """Displays the about page."""
+    """Displays the about page.
+    ---
+    get:
+      summary: Serve about page
+      responses:
+        200:
+          description: About page
+          content:
+            text/html:
+              schema:
+                type: string
+    """
     return render_template('about.html')
 
 
 @app.route('/login')
 def login():
-    """Displays the login page."""
+    """Displays the login page.
+    ---
+    get:
+      summary: Serve login page
+      responses:
+        200:
+          description: Login page
+          content:
+            text/html:
+              schema:
+                type: string
+        302:
+          description: Already logged in, redirect to /
+    """
     if g.user:
         return redirect(url_for('search'))
     return render_template('login.html')
@@ -120,7 +168,20 @@ def login():
 
 @app.route('/register')
 def register():
-    """Displays the registration page."""
+    """Displays the registration page.
+    ---
+    get:
+      summary: Serve register page
+      responses:
+        200:
+          description: Register page
+          content:
+            text/html:
+              schema:
+                type: string
+        302:
+          description: Already logged in, redirect to /
+    """
     if g.user:
         return redirect(url_for('search'))
     return render_template('register.html')
@@ -133,7 +194,30 @@ def register():
 
 @app.route('/api/search')
 def api_search():
-    """API endpoint for search. Returns search results."""
+    """API endpoint for search. Returns search results.
+    ---
+    get:
+      summary: Search
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [en, da]
+            default: en
+      responses:
+        200:
+          description: Search results (empty list if q is missing)
+          content:
+            application/json:
+              schema: SearchResults
+    """
     q = request.args.get('q', None)
     language = request.args.get('language', "en")
     if not q:
@@ -146,7 +230,27 @@ def api_search():
 
 @app.route('/api/login', methods=['POST'])
 def api_login():
-    """Logs the user in."""
+    """Logs the user in.
+    ---
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: LoginForm
+      responses:
+        302:
+          description: Logged in, redirect to /
+        200:
+          description: Login page with an error message (wrong username or password)
+          content:
+            text/html:
+              schema:
+                type: string
+        400:
+          description: A form field is missing
+    """
     error = None
     user = query_db("SELECT * FROM users WHERE username = '%s'" % request.form['username'], one=True)
     if user is None:
@@ -162,7 +266,27 @@ def api_login():
 
 @app.route('/api/register', methods=['POST'])
 def api_register():
-    """Registers the user."""
+    """Registers the user.
+    ---
+    post:
+      summary: Register
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: RegisterForm
+      responses:
+        302:
+          description: Registered, redirect to /login
+        200:
+          description: Register page with an error message
+          content:
+            text/html:
+              schema:
+                type: string
+        400:
+          description: A form field is missing
+    """
     if g.user:
         return redirect(url_for('search'))
     error = None
@@ -186,7 +310,14 @@ def api_register():
 
 @app.route('/api/logout')
 def logout():
-    """Logs the user out."""
+    """Logs the user out.
+    ---
+    get:
+      summary: Logout
+      responses:
+        302:
+          description: Logged out, redirect to /
+    """
     flash('You were logged out')
     session.pop('user_id', None)
     return redirect(url_for('search'))
