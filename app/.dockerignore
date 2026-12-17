@@ -1,0 +1,7 @@
+.bundle
+vendor
+spec
+*.db
+.env
+.rspec
+.rubocop.yml
