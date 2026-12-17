@@ -383,3 +383,9 @@ doc/api/
 .flutter-plugins
 .flutter-plugins-dependencies
 /whoknows.db
+
+# Ruby / Sinatra app
+!app/lib/
+app/vendor/
+app/.bundle/
+.env

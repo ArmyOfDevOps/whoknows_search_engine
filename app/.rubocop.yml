@@ -1,0 +1,29 @@
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "vendor/**/*"
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/Documentation:
+  Exclude:
+    - "spec/**/*"
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "app.rb"
+
+# Sinatra keeps all routes in one class, so the class is longer than usual
+Metrics/ClassLength:
+  Max: 200
+
+# register_error checks five rules in a row, which is easiest to read as one method
+Metrics/AbcSize:
+  Max: 30
+
+Layout/LineLength:
+  Max: 120
