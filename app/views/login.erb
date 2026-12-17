@@ -1,0 +1,13 @@
+<h2>Log In</h2>
+<div class="error form-error" hidden></div>
+<form action="/api/login" method="POST" data-next="/">
+  <dl>
+    <dt><label for="username">Username:</label></dt>
+    <dd><input type="text" id="username" name="username" size="30" autocomplete="username"></dd>
+    <dt><label for="password">Password:</label></dt>
+    <dd><input type="password" id="password" name="password" size="30" autocomplete="current-password"></dd>
+  </dl>
+  <div class="actions">
+    <button type="submit" id="login-button">Log In</button>
+  </div>
+</form>

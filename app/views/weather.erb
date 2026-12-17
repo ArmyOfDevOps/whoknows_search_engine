@@ -1,0 +1,22 @@
+<h2>Weather forecast<%= " for #{h @forecast[:city]}" if @forecast %></h2>
+<% if @forecast %>
+  <table class="weather">
+    <thead>
+      <tr><th scope="col">Date</th><th scope="col">Weather</th><th scope="col">Min °C</th><th scope="col">Max °C</th><th scope="col">Rain mm</th></tr>
+    </thead>
+    <tbody>
+      <% @forecast[:days].each do |day| %>
+        <tr>
+          <td><%= h day[:date] %></td>
+          <td><%= h day[:description] %></td>
+          <td><%= h day[:min_temperature] %></td>
+          <td><%= h day[:max_temperature] %></td>
+          <td><%= h day[:precipitation] %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <p class="source">Data from <a href="https://open-meteo.com/">Open-Meteo</a>, updated every 10 minutes.</p>
+<% else %>
+  <p>The weather service is not available right now. Try again later.</p>
+<% end %>

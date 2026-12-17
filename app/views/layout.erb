@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Who Knows?</title>
+  <link rel="stylesheet" type="text/css" href="/style.css">
+</head>
+<body>
+<div class="page">
+  <div class="navigation">
+    <nav>
+      <h1><a id="nav-logo" href="/">¿Who Knows?</a></h1>
+      <a id="nav-weather" href="/weather">Weather</a>
+      <% if current_user %>
+        <a id="nav-logout" href="/api/logout">Log out [<%= h current_user["username"] %>]</a>
+      <% else %>
+        <a id="nav-login" href="/login">Log in</a>
+        <a id="nav-register" href="/register">Register</a>
+      <% end %>
+    </nav>
+  </div>
+  <% flashes = take_flashes %>
+  <% unless flashes.empty? %>
+    <ul class="flashes">
+      <% flashes.each do |message| %>
+        <li><%= h message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <main class="body">
+    <%= yield %>
+  </main>
+  <div class="footer">
+    <span>¿Who Knows? &copy; 2009</span>
+    <a href="/about">About</a>
+  </div>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
