@@ -1,0 +1,32 @@
+# One URL per line: <language> <url>
+# Pick new pages from the top searches without results (bundle exec ruby bin/scrape.rb --report)
+en https://en.wikipedia.org/wiki/Python_(programming_language)
+en https://en.wikipedia.org/wiki/Ruby_(programming_language)
+en https://en.wikipedia.org/wiki/JavaScript
+en https://en.wikipedia.org/wiki/Java_(programming_language)
+en https://en.wikipedia.org/wiki/Go_(programming_language)
+en https://en.wikipedia.org/wiki/SQL
+en https://en.wikipedia.org/wiki/PostgreSQL
+en https://en.wikipedia.org/wiki/SQLite
+en https://en.wikipedia.org/wiki/Docker_(software)
+en https://en.wikipedia.org/wiki/Git
+en https://en.wikipedia.org/wiki/DevOps
+en https://en.wikipedia.org/wiki/Continuous_integration
+en https://en.wikipedia.org/wiki/Search_engine
+en https://en.wikipedia.org/wiki/Web_scraping
+en https://en.wikipedia.org/wiki/SQL_injection
+en https://en.wikipedia.org/wiki/REST
+en https://en.wikipedia.org/wiki/Linux
+en https://en.wikipedia.org/wiki/Weather_forecasting
+en https://en.wikipedia.org/wiki/Copenhagen
+en https://en.wikipedia.org/wiki/Football
+da https://da.wikipedia.org/wiki/Python_(programmeringssprog)
+da https://da.wikipedia.org/wiki/Ruby_(programmeringssprog)
+da https://da.wikipedia.org/wiki/JavaScript
+da https://da.wikipedia.org/wiki/SQL
+da https://da.wikipedia.org/wiki/Git
+da https://da.wikipedia.org/wiki/Linux
+da https://da.wikipedia.org/wiki/Søgemaskine
+da https://da.wikipedia.org/wiki/København
+da https://da.wikipedia.org/wiki/Danmark
+da https://da.wikipedia.org/wiki/Fodbold
