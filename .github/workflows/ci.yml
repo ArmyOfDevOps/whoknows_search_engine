@@ -28,6 +28,8 @@ jobs:
         uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: app/Dockerfile
+      - name: ShellCheck
+        run: shellcheck deploy/*.sh
 
   test:
     runs-on: ubuntu-latest

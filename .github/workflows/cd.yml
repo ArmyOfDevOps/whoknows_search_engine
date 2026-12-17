@@ -1,0 +1,90 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: production
+
+jobs:
+  # Pushes the image to GitHub Container Registry, tagged with the commit
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: app
+          push: true
+          tags: |
+            ghcr.io/armyofdevops/whoknows:latest
+            ghcr.io/armyofdevops/whoknows:${{ github.sha }}
+
+  # Copies the compose setup to the VM and starts the new image.
+  # Works on a fresh Ubuntu server: setup_server.sh installs Docker, fail2ban and the firewall.
+  deploy:
+    runs-on: ubuntu-latest
+    needs: publish
+    if: vars.SERVER_HOST != ''
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Copy files to the server
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ vars.SERVER_HOST }}
+          username: ${{ vars.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: compose.prod.yaml,Caddyfile,monitoring,deploy
+          target: whoknows
+      - name: Start the new version
+        uses: appleboy/ssh-action@v1
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+          IMAGE_TAG: ${{ github.sha }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ vars.SERVER_HOST }}
+          username: ${{ vars.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: DOMAIN,IMAGE_TAG,POSTGRES_PASSWORD,SESSION_SECRET,GRAFANA_ADMIN_PASSWORD,GHCR_USER,GHCR_TOKEN
+          script: |
+            set -e
+            cd ~/whoknows
+            sudo bash deploy/setup_server.sh
+            umask 077
+            printf 'DOMAIN=%s\nIMAGE_TAG=%s\nPOSTGRES_PASSWORD=%s\nSESSION_SECRET=%s\nGRAFANA_ADMIN_PASSWORD=%s\n' \
+              "$DOMAIN" "$IMAGE_TAG" "$POSTGRES_PASSWORD" "$SESSION_SECRET" "$GRAFANA_ADMIN_PASSWORD" > .env
+            echo "$GHCR_TOKEN" | sudo docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            sudo docker compose -f compose.prod.yaml pull
+            sudo docker compose -f compose.prod.yaml up -d --remove-orphans
+            sudo docker image prune -f
+
+  # Checks the live site after the deploy
+  smoke-test:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Smoke test the live site
+        env:
+          DOMAIN: ${{ vars.DOMAIN }}
+        run: |
+          for path in / /login /register /weather "/api/search?q=test" /api/weather; do
+            curl -fsS -o /dev/null --retry 15 --retry-delay 6 --retry-all-errors "https://$DOMAIN$path"
+            echo "200 $path"
+          done
