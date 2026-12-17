@@ -1,3 +1,4 @@
+import os
 import unittest
 import tempfile
 import app
@@ -9,13 +10,13 @@ class WhoKnowsTestCase(unittest.TestCase):
         """Before each test, set up a blank database."""
         self.db = tempfile.NamedTemporaryFile(delete=False)
         self.app = app.app.test_client()
-        app.DATABASE = self.db.name
+        app.DATABASE_PATH = self.db.name
         app.init_db()
 
     def tearDown(self):
         """Clean up after each test. Delete the database file."""
         self.db.close()
-        self.db.unlink(self.db.name)
+        os.unlink(self.db.name)
 
     # helper functions
 
