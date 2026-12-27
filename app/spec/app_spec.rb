@@ -194,6 +194,14 @@ RSpec.describe WhoKnows do
       expect(last_response.status).to eq(403)
     end
 
+    it "does not accept the leaked password again" do
+      post "/api/change-password", password: "old-password", password2: "old-password"
+      expect(last_response.status).to eq(400)
+      expect(json["message"]).to eq("The new password must be different from the old one")
+      get "/"
+      expect(last_response.location).to end_with("/change-password")
+    end
+
     it "lets the user in again after the password is changed" do
       post "/api/change-password", password: "new-password", password2: "new-password"
       expect(last_response.status).to eq(200)

@@ -214,6 +214,9 @@ class WhoKnows < Sinatra::Base
     return auth_response(401, "You are not logged in") unless current_user
     return auth_response(400, "You have to enter a password") if params[:password].to_s.empty?
     return auth_response(400, "The two passwords do not match") if params[:password] != params[:password2]
+    if BCrypt::Password.new(current_user["password"]) == params[:password]
+      return auth_response(400, "The new password must be different from the old one")
+    end
 
     db.exec_params("UPDATE users SET password = $1, must_change_password = FALSE WHERE id = $2",
                    [BCrypt::Password.create(params[:password]), current_user["id"]])
