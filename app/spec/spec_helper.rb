@@ -8,7 +8,7 @@ require "webmock/rspec"
 require_relative "../app"
 
 Database.setup
-WhoKnows.set :search_log, Logger.new(nil)
+WhoKnows.set :log, Logger.new(nil)
 
 RSpec.configure do |config|
   config.include Rack::Test::Methods

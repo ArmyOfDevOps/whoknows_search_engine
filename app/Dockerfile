@@ -22,11 +22,13 @@ ENV BUNDLE_WITHOUT=""
 RUN bundle install
 CMD ["bundle", "exec", "rerun", "--background", "--", "rackup", "-p", "8080", "-o", "0.0.0.0"]
 
-# Prod: only Ruby, the installed gems and the app, running as a normal user
+# Prod: only Ruby, the installed gems and the app, running as a normal user.
+# RACK_ENV=production stops rackup from logging every request with the IP address and the search text.
 FROM base AS prod
 RUN useradd --uid 1000 --create-home whoknows
 ENV BUNDLE_WITHOUT="development:test" \
-    APP_ENV=production
+    APP_ENV=production \
+    RACK_ENV=production
 COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY . .
 USER 1000

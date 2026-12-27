@@ -26,7 +26,7 @@ RSpec.describe WhoKnows do
 
   def add_page(title, language, content)
     sql("INSERT INTO pages (title, url, language, content) VALUES ($1, $2, $3, $4)",
-        [title, "https://example.com/#{title}", language, content])
+        [title, "https://#{language}.example.com/#{title}", language, content])
   end
 
   describe "HTML pages from the OpenAPI spec" do
@@ -63,6 +63,12 @@ RSpec.describe WhoKnows do
       expect(register("meh", "x", password2: "y").status).to eq(400)
       expect(json["message"]).to eq("The two passwords do not match")
       expect(register("meh", "foo", email: "broken").status).to eq(400)
+    end
+
+    it "answers 409 when the email is already taken" do
+      register("user1", "default", email: "same@example.com")
+      expect(register("user2", "default", email: "same@example.com").status).to eq(409)
+      expect(json["message"]).to eq("The email address is already taken")
     end
 
     it "returns 422 when a required field is missing" do
@@ -108,6 +114,15 @@ RSpec.describe WhoKnows do
 
     it "returns Danish results with language=da" do
       get "/api/search", q: "programmeringssprog", language: "da"
+      expect(json["data"].size).to eq(1)
+    end
+
+    it "finds two pages with the same title" do
+      add_page("Git", "en", "Git is a version control system")
+      add_page("Git", "da", "Git er et versionsstyringssystem")
+      get "/api/search", q: "git", language: "en"
+      expect(json["data"].size).to eq(1)
+      get "/api/search", q: "git", language: "da"
       expect(json["data"].size).to eq(1)
     end
 
@@ -158,10 +173,37 @@ RSpec.describe WhoKnows do
       expect(last_response.body).to include("Rain")
     end
 
-    it "returns 503 when the weather service is down" do
+    it "returns 503 and writes it in the log when the weather service is down" do
       stub_request(:get, /api.open-meteo.com/).to_return(status: 500)
+      expect(WhoKnows.log).to receive(:warn).with("weather failed: Open-Meteo answered 500")
       get "/api/weather"
       expect(last_response.status).to eq(503)
+    end
+
+    it "waits a minute before it asks again after an error" do
+      stub = stub_request(:get, /api.open-meteo.com/).to_return(status: 500)
+      3.times { get "/api/weather" }
+      expect(stub).to have_been_requested.once
+    end
+
+    it "keeps the old forecast when the weather service stops answering" do
+      stub = stub_request(:get, /api.open-meteo.com/).to_return({ body: open_meteo }, { status: 500 })
+      get "/api/weather"
+      allow(Time).to receive(:now).and_return(Time.now + 601)
+      get "/api/weather"
+      expect(stub).to have_been_requested.twice
+      expect(json["data"]["days"][0]).to include("description" => "Rain")
+    end
+
+    it "lets only one visitor wait when the weather service is slow" do
+      stub_request(:get, /api.open-meteo.com/).to_return do
+        sleep 1
+        { body: open_meteo }
+      end
+      first = Thread.new { Weather.forecast(WhoKnows.log) }
+      sleep 0.3
+      expect(Weather.forecast(WhoKnows.log)).to be_nil
+      expect(first.value[:city]).to eq("Copenhagen")
     end
   end
 
@@ -176,6 +218,14 @@ RSpec.describe WhoKnows do
       expect(last_response.location).to end_with("/change-password")
       get "/api/search", q: "python"
       expect(last_response.status).to eq(403)
+    end
+
+    it "does not accept the leaked password again" do
+      post "/api/change-password", password: "old-password", password2: "old-password"
+      expect(last_response.status).to eq(400)
+      expect(json["message"]).to eq("The new password must be different from the old one")
+      get "/"
+      expect(last_response.location).to end_with("/change-password")
     end
 
     it "lets the user in again after the password is changed" do
@@ -194,6 +244,25 @@ RSpec.describe WhoKnows do
       get "/metrics"
       expect(last_response.body).to include("whoknows_http_requests_total", "whoknows_searches_total",
                                             "whoknows_users 0.0")
+    end
+
+    it "counts searches in unknown languages as other" do
+      get "/api/search", q: "python", language: "klingon"
+      get "/metrics"
+      expect(last_response.body).to include('whoknows_searches_total{language="other"}')
+      expect(last_response.body).not_to include("klingon")
+    end
+
+    it "still works when the database is down" do
+      allow(Database).to receive(:connect).and_raise(PG::ConnectionBad)
+      get "/metrics"
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include("whoknows_http_requests_total")
+    end
+
+    it "does not count a search with a broken % in the address" do
+      get "/api/search?q=100%"
+      expect(last_response.status).to eq(400)
     end
   end
 end

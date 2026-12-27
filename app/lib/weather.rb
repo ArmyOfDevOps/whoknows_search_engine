@@ -10,6 +10,7 @@ module Weather
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" \
             "&timezone=Europe%2FCopenhagen")
   CACHE_SECONDS = 600
+  RETRY_SECONDS = 60
 
   DESCRIPTIONS = {
     0..0 => "Clear sky", 1..3 => "Partly cloudy", 45..48 => "Fog", 51..57 => "Drizzle",
@@ -18,19 +19,30 @@ module Weather
   }.freeze
 
   @mutex = Mutex.new
+  @next_fetch = Time.at(0)
 
-  def self.forecast
-    @mutex.synchronize do
-      if @cached.nil? || Time.now - @fetched_at > CACHE_SECONDS
-        @cached = fetch
-        @fetched_at = Time.now
-      end
-      @cached
-    end
+  # The newest forecast we have, or nil if we have none.
+  # Only one visitor at a time waits for Open-Meteo. The others get what we have,
+  # so a slow weather service can't use all the server's threads.
+  def self.forecast(log)
+    refresh(log) if Time.now > @next_fetch && @mutex.try_lock
+    @cached
+  end
+
+  # After an error we keep the old forecast, and wait a minute before we ask again
+  def self.refresh(log)
+    @cached = fetch
+    @next_fetch = Time.now + CACHE_SECONDS
+  rescue StandardError => e
+    @next_fetch = Time.now + RETRY_SECONDS
+    log.warn("weather failed: #{e.message}")
+  ensure
+    @mutex.unlock
   end
 
   def self.clear_cache
-    @mutex.synchronize { @cached = nil }
+    @cached = nil
+    @next_fetch = Time.at(0)
   end
 
   def self.fetch

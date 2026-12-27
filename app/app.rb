@@ -16,7 +16,7 @@ class WhoKnows < Sinatra::Base
   set :sessions, true
   set :session_secret, ENV.fetch("SESSION_SECRET") { SecureRandom.hex(64) }
   set :host_authorization, { permitted_hosts: [] }
-  set :search_log, Logger.new($stdout)
+  set :log, Logger.new($stdout)
 
   use Metrics::Middleware
 
@@ -85,7 +85,14 @@ class WhoKnows < Sinatra::Base
     def log_search(query, language, count)
       db.exec_params("INSERT INTO search_logs (query, language, results) VALUES ($1, $2, $3)",
                      [query, language, count])
-      settings.search_log.info("search q=#{query.inspect} language=#{language} results=#{count}")
+      settings.log.info("search q=#{query.inspect} language=#{language} results=#{count}")
+    end
+
+    # The other numbers must work when the database is down. That is when we need them the most.
+    def count_users
+      Metrics::USERS.set(db.exec("SELECT COUNT(*) FROM users").getvalue(0, 0).to_i)
+    rescue PG::Error => e
+      settings.log.error("could not count the users: #{e.message}")
     end
 
     def register_error
@@ -123,12 +130,7 @@ class WhoKnows < Sinatra::Base
   end
 
   get "/weather" do
-    begin
-      @forecast = Weather.forecast
-    rescue StandardError => e
-      logger.warn("weather failed: #{e.message}")
-      @forecast = nil
-    end
+    @forecast = Weather.forecast(settings.log)
     erb :weather
   end
 
@@ -160,10 +162,10 @@ class WhoKnows < Sinatra::Base
   end
 
   get "/api/weather" do
-    json(200, { data: Weather.forecast })
-  rescue StandardError => e
-    logger.warn("weather failed: #{e.message}")
-    auth_response(503, "The weather service is not available right now")
+    forecast = Weather.forecast(settings.log)
+    return auth_response(503, "The weather service is not available right now") if forecast.nil?
+
+    json(200, { data: forecast })
   end
 
   post "/api/register" do
@@ -173,8 +175,12 @@ class WhoKnows < Sinatra::Base
     code, message = register_error
     return auth_response(code, message) if code
 
-    user = db.exec_params("INSERT INTO users (username, email, password) VALUES ($1, $2, $3) RETURNING id",
+    # The email is UNIQUE. If it is already there, nothing is saved and no row comes back.
+    user = db.exec_params("INSERT INTO users (username, email, password) VALUES ($1, $2, $3) " \
+                          "ON CONFLICT DO NOTHING RETURNING id",
                           [params[:username], params[:email], BCrypt::Password.create(params[:password])]).first
+    return auth_response(409, "The email address is already taken") if user.nil?
+
     session[:user_id] = user["id"].to_i
     flash "You were successfully registered and are now logged in"
     auth_response(200, "You were successfully registered and are now logged in")
@@ -203,6 +209,9 @@ class WhoKnows < Sinatra::Base
     return auth_response(401, "You are not logged in") unless current_user
     return auth_response(400, "You have to enter a password") if params[:password].to_s.empty?
     return auth_response(400, "The two passwords do not match") if params[:password] != params[:password2]
+    if BCrypt::Password.new(current_user["password"]) == params[:password]
+      return auth_response(400, "The new password must be different from the old one")
+    end
 
     db.exec_params("UPDATE users SET password = $1, must_change_password = FALSE WHERE id = $2",
                    [BCrypt::Password.create(params[:password]), current_user["id"]])
@@ -212,7 +221,7 @@ class WhoKnows < Sinatra::Base
 
   get "/metrics" do
     content_type "text/plain; version=0.0.4"
-    Metrics::USERS.set(db.exec("SELECT COUNT(*) FROM users").getvalue(0, 0).to_i)
+    count_users
     Metrics.export
   end
 end
