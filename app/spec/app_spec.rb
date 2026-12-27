@@ -65,6 +65,12 @@ RSpec.describe WhoKnows do
       expect(register("meh", "foo", email: "broken").status).to eq(400)
     end
 
+    it "answers 409 when the email is already taken" do
+      register("user1", "default", email: "same@example.com")
+      expect(register("user2", "default", email: "same@example.com").status).to eq(409)
+      expect(json["message"]).to eq("The email address is already taken")
+    end
+
     it "returns 422 when a required field is missing" do
       post "/api/register", username: "user1"
       expect(last_response.status).to eq(422)

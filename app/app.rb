@@ -173,8 +173,12 @@ class WhoKnows < Sinatra::Base
     code, message = register_error
     return auth_response(code, message) if code
 
-    user = db.exec_params("INSERT INTO users (username, email, password) VALUES ($1, $2, $3) RETURNING id",
+    # The email is UNIQUE. If it is already there, nothing is saved and no row comes back.
+    user = db.exec_params("INSERT INTO users (username, email, password) VALUES ($1, $2, $3) " \
+                          "ON CONFLICT DO NOTHING RETURNING id",
                           [params[:username], params[:email], BCrypt::Password.create(params[:password])]).first
+    return auth_response(409, "The email address is already taken") if user.nil?
+
     session[:user_id] = user["id"].to_i
     flash "You were successfully registered and are now logged in"
     auth_response(200, "You were successfully registered and are now logged in")
