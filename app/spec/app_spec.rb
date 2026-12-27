@@ -259,5 +259,10 @@ RSpec.describe WhoKnows do
       expect(last_response.status).to eq(200)
       expect(last_response.body).to include("whoknows_http_requests_total")
     end
+
+    it "does not count a search with a broken % in the address" do
+      get "/api/search?q=100%"
+      expect(last_response.status).to eq(400)
+    end
   end
 end

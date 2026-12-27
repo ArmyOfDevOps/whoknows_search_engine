@@ -18,6 +18,10 @@
 	}
 
 	handle {
+		# The app only uses these. Its server would log who sent anything else
+		@other not method GET HEAD POST
+		respond @other 405
+
 		reverse_proxy app:8080
 	}
 }

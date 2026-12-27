@@ -44,7 +44,7 @@ module Metrics
       path = KNOWN_PATHS.include?(env["PATH_INFO"]) ? env["PATH_INFO"] : "other"
       REQUESTS.increment(labels: { method: env["REQUEST_METHOD"], path: path, status: status.to_s })
       DURATION.observe(seconds, labels: { path: path })
-      count_search(env) if %w[/ /api/search].include?(path)
+      count_search(env) if status == 200 && %w[/ /api/search].include?(path)
     end
 
     def count_search(env)
