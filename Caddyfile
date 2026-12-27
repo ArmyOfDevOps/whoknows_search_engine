@@ -1,3 +1,12 @@
+{
+	# Caddy logs the requests that fail. Leave out who asked, and what they searched for.
+	log {
+		format filter {
+			request delete
+		}
+	}
+}
+
 {$DOMAIN} {
 	# Metrics are only for Prometheus inside the Docker network
 	handle /metrics {
