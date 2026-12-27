@@ -130,12 +130,7 @@ class WhoKnows < Sinatra::Base
   end
 
   get "/weather" do
-    begin
-      @forecast = Weather.forecast
-    rescue StandardError => e
-      settings.log.warn("weather failed: #{e.message}")
-      @forecast = nil
-    end
+    @forecast = Weather.forecast(settings.log)
     erb :weather
   end
 
@@ -167,10 +162,10 @@ class WhoKnows < Sinatra::Base
   end
 
   get "/api/weather" do
-    json(200, { data: Weather.forecast })
-  rescue StandardError => e
-    settings.log.warn("weather failed: #{e.message}")
-    auth_response(503, "The weather service is not available right now")
+    forecast = Weather.forecast(settings.log)
+    return auth_response(503, "The weather service is not available right now") if forecast.nil?
+
+    json(200, { data: forecast })
   end
 
   post "/api/register" do

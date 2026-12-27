@@ -179,6 +179,32 @@ RSpec.describe WhoKnows do
       get "/api/weather"
       expect(last_response.status).to eq(503)
     end
+
+    it "waits a minute before it asks again after an error" do
+      stub = stub_request(:get, /api.open-meteo.com/).to_return(status: 500)
+      3.times { get "/api/weather" }
+      expect(stub).to have_been_requested.once
+    end
+
+    it "keeps the old forecast when the weather service stops answering" do
+      stub = stub_request(:get, /api.open-meteo.com/).to_return({ body: open_meteo }, { status: 500 })
+      get "/api/weather"
+      allow(Time).to receive(:now).and_return(Time.now + 601)
+      get "/api/weather"
+      expect(stub).to have_been_requested.twice
+      expect(json["data"]["days"][0]).to include("description" => "Rain")
+    end
+
+    it "lets only one visitor wait when the weather service is slow" do
+      stub_request(:get, /api.open-meteo.com/).to_return do
+        sleep 1
+        { body: open_meteo }
+      end
+      first = Thread.new { Weather.forecast(WhoKnows.log) }
+      sleep 0.3
+      expect(Weather.forecast(WhoKnows.log)).to be_nil
+      expect(first.value[:city]).to eq("Copenhagen")
+    end
   end
 
   describe "security breach" do
