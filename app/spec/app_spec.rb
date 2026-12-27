@@ -211,5 +211,12 @@ RSpec.describe WhoKnows do
       expect(last_response.body).to include("whoknows_http_requests_total", "whoknows_searches_total",
                                             "whoknows_users 0.0")
     end
+
+    it "still works when the database is down" do
+      allow(Database).to receive(:connect).and_raise(PG::ConnectionBad)
+      get "/metrics"
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include("whoknows_http_requests_total")
+    end
   end
 end

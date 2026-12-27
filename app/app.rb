@@ -88,6 +88,13 @@ class WhoKnows < Sinatra::Base
       settings.log.info("search q=#{query.inspect} language=#{language} results=#{count}")
     end
 
+    # The other numbers must work when the database is down. That is when we need them the most.
+    def count_users
+      Metrics::USERS.set(db.exec("SELECT COUNT(*) FROM users").getvalue(0, 0).to_i)
+    rescue PG::Error => e
+      settings.log.error("could not count the users: #{e.message}")
+    end
+
     def register_error
       if params[:username].to_s.empty? then [400, "You have to enter a username"]
       elsif !params[:email].to_s.include?("@") then [400, "You have to enter a valid email address"]
@@ -216,7 +223,7 @@ class WhoKnows < Sinatra::Base
 
   get "/metrics" do
     content_type "text/plain; version=0.0.4"
-    Metrics::USERS.set(db.exec("SELECT COUNT(*) FROM users").getvalue(0, 0).to_i)
+    count_users
     Metrics.export
   end
 end
