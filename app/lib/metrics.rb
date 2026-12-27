@@ -7,6 +7,7 @@ require "prometheus/client/formats/text"
 module Metrics
   KNOWN_PATHS = %w[/ /weather /about /login /register /change-password /api/search /api/weather
                    /api/login /api/register /api/logout /api/change-password].freeze
+  KNOWN_LANGUAGES = %w[en da].freeze
 
   REGISTRY = Prometheus::Client::Registry.new
   REQUESTS = REGISTRY.counter(:whoknows_http_requests_total,
@@ -50,7 +51,8 @@ module Metrics
       params = Rack::Utils.parse_query(env["QUERY_STRING"])
       return if params["q"].to_s.strip.empty?
 
-      SEARCHES.increment(labels: { language: params["language"] || "en" })
+      language = params["language"] || "en"
+      SEARCHES.increment(labels: { language: KNOWN_LANGUAGES.include?(language) ? language : "other" })
     end
   end
 end

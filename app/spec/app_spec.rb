@@ -212,6 +212,13 @@ RSpec.describe WhoKnows do
                                             "whoknows_users 0.0")
     end
 
+    it "counts searches in unknown languages as other" do
+      get "/api/search", q: "python", language: "klingon"
+      get "/metrics"
+      expect(last_response.body).to include('whoknows_searches_total{language="other"}')
+      expect(last_response.body).not_to include("klingon")
+    end
+
     it "still works when the database is down" do
       allow(Database).to receive(:connect).and_raise(PG::ConnectionBad)
       get "/metrics"
