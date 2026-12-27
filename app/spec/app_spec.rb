@@ -26,7 +26,7 @@ RSpec.describe WhoKnows do
 
   def add_page(title, language, content)
     sql("INSERT INTO pages (title, url, language, content) VALUES ($1, $2, $3, $4)",
-        [title, "https://example.com/#{title}", language, content])
+        [title, "https://#{language}.example.com/#{title}", language, content])
   end
 
   describe "HTML pages from the OpenAPI spec" do
@@ -114,6 +114,15 @@ RSpec.describe WhoKnows do
 
     it "returns Danish results with language=da" do
       get "/api/search", q: "programmeringssprog", language: "da"
+      expect(json["data"].size).to eq(1)
+    end
+
+    it "finds two pages with the same title" do
+      add_page("Git", "en", "Git is a version control system")
+      add_page("Git", "da", "Git er et versionsstyringssystem")
+      get "/api/search", q: "git", language: "en"
+      expect(json["data"].size).to eq(1)
+      get "/api/search", q: "git", language: "da"
       expect(json["data"].size).to eq(1)
     end
 
