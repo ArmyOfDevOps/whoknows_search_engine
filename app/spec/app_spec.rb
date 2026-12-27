@@ -173,8 +173,9 @@ RSpec.describe WhoKnows do
       expect(last_response.body).to include("Rain")
     end
 
-    it "returns 503 when the weather service is down" do
+    it "returns 503 and writes it in the log when the weather service is down" do
       stub_request(:get, /api.open-meteo.com/).to_return(status: 500)
+      expect(WhoKnows.log).to receive(:warn).with("weather failed: Open-Meteo answered 500")
       get "/api/weather"
       expect(last_response.status).to eq(503)
     end

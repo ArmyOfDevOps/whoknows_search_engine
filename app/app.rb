@@ -16,7 +16,7 @@ class WhoKnows < Sinatra::Base
   set :sessions, true
   set :session_secret, ENV.fetch("SESSION_SECRET") { SecureRandom.hex(64) }
   set :host_authorization, { permitted_hosts: [] }
-  set :search_log, Logger.new($stdout)
+  set :log, Logger.new($stdout)
 
   use Metrics::Middleware
 
@@ -85,7 +85,7 @@ class WhoKnows < Sinatra::Base
     def log_search(query, language, count)
       db.exec_params("INSERT INTO search_logs (query, language, results) VALUES ($1, $2, $3)",
                      [query, language, count])
-      settings.search_log.info("search q=#{query.inspect} language=#{language} results=#{count}")
+      settings.log.info("search q=#{query.inspect} language=#{language} results=#{count}")
     end
 
     def register_error
@@ -126,7 +126,7 @@ class WhoKnows < Sinatra::Base
     begin
       @forecast = Weather.forecast
     rescue StandardError => e
-      logger.warn("weather failed: #{e.message}")
+      settings.log.warn("weather failed: #{e.message}")
       @forecast = nil
     end
     erb :weather
@@ -162,7 +162,7 @@ class WhoKnows < Sinatra::Base
   get "/api/weather" do
     json(200, { data: Weather.forecast })
   rescue StandardError => e
-    logger.warn("weather failed: #{e.message}")
+    settings.log.warn("weather failed: #{e.message}")
     auth_response(503, "The weather service is not available right now")
   end
 
