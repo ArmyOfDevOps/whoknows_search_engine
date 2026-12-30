@@ -61,7 +61,7 @@ def query_db(query, args=(), one=False):
 
 def get_user_id(username):
     """Convenience method to look up the id for a username."""
-    rv = g.db.execute("SELECT id FROM users WHERE username = '%s'" % username).fetchone()
+    rv = g.db.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
     return rv[0] if rv else None
 
 
@@ -77,7 +77,7 @@ def before_request():
     g.db = connect_db()
     g.user = None
     if 'user_id' in session:
-        g.user = query_db("SELECT * FROM users WHERE id = '%s'" % session['user_id'], one=True)
+        g.user = query_db("SELECT * FROM users WHERE id = ?", (session['user_id'],), one=True)
 
 
 @app.after_request
@@ -99,7 +99,7 @@ def search():
     if not q:
         search_results = []
     else:
-        search_results = query_db("SELECT * FROM pages WHERE language = '%s' AND content LIKE '%%%s%%'" % (language, q))
+        search_results = query_db("SELECT * FROM pages WHERE language = ? AND content LIKE ?", (language, '%' + q + '%'))
 
     return render_template('search.html', search_results=search_results, query=q)
 
@@ -139,7 +139,7 @@ def api_search():
     if not q:
         search_results = []
     else:
-        search_results = query_db("SELECT * FROM pages WHERE language = '%s' AND content LIKE '%%%s%%'" % (language, q))
+        search_results = query_db("SELECT * FROM pages WHERE language = ? AND content LIKE ?", (language, '%' + q + '%'))
 
     return jsonify(search_results=search_results)
 
@@ -148,7 +148,7 @@ def api_search():
 def api_login():
     """Logs the user in."""
     error = None
-    user = query_db("SELECT * FROM users WHERE username = '%s'" % request.form['username'], one=True)
+    user = query_db("SELECT * FROM users WHERE username = ?", (request.form['username'],), one=True)
     if user is None:
         error = 'Invalid username'
     elif not verify_password(user['password'], request.form['password']):
@@ -177,7 +177,7 @@ def api_register():
     elif get_user_id(request.form['username']) is not None:
         error = 'The username is already taken'
     else:
-        g.db.execute("INSERT INTO users (username, email, password) values ('%s', '%s', '%s')" % 
+        g.db.execute("INSERT INTO users (username, email, password) values (?, ?, ?)",
                      (request.form['username'], request.form['email'], hash_password(request.form['password'])))
         g.db.commit()
         flash('You were successfully registered and can login now')
